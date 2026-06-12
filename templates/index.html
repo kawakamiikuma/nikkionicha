@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html>
+<body>
+    <h1>みんなの日記</h1>
+    
+    {% for post in posts %}
+        <div style="border: 1px solid #ccc; padding: 10px; margin: 10px;">
+            <h3>{{ post.title }}</h3>
+            <p>{{ post.content }}</p>
+        </div>
+    {% endfor %}
+    
+    <a href="/new_post">日記を書く</a>
+</body>
+</html>
