@@ -27,6 +27,7 @@ class Post(db.Model):
     user_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False)
     
     comments = db.relationship('Comment', backref='post', lazy=True)
+    user = db.relationship('User', backref='user_posts')
 
 # 3. コメントテーブルに user_id を追加
 class Comment(db.Model):

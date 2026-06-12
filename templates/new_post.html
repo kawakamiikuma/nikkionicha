@@ -6,11 +6,10 @@
 </head>
 <body>
     <h1>日記を書く</h1>
-    <form action="/upload" method="POST" enctype="multipart/form-data">
-        <p>タイトル: <input type="text" name="title"></p>
-        <p>本文: <textarea name="content"></textarea></p>
-        <p>写真: <input type="file" name="image"></p>
-        <button type="submit">投稿する</button>
-    </form>
+<form action="/new_post" method="POST">
+    <input type="text" name="title" placeholder="タイトル">
+    <textarea name="content" placeholder="内容"></textarea>
+    <button type="submit">投稿する</button>
+</form>
 </body>
 </html>

@@ -1,4 +1,5 @@
 from flask import Flask
+from flask import flash
 from flask import render_template, request, redirect, url_for
 from database import db, User,Post, Comment
 from flask import session
@@ -27,7 +28,7 @@ def login():
             session['user_id'] = user.id  # ここでやっと user.id が使える！
             return redirect(url_for('index'))
         else:
-            return "ログインできません。ユーザー名かパスワードが違います。"
+            return "ログインできません。ユーザー名かパスワードが違います。<a href='/login'>ログインページへ</a>"
         
         # TODO: ここでDBのUserテーブルを検索して、ログイン判定を行う処理を書く
         
@@ -50,23 +51,37 @@ def register():
         
     return render_template('user_register.html')
 
-@app.route('/new_post', methods=['POST'])
+@app.route('/new_post', methods=['GET', 'POST'])
 def new_post():
-    # ログインしているか確認！
+    # ログインチェック
     if 'user_id' not in session:
         return "ログインしていないと投稿できません！ <a href='/login'>ログインページへ</a>"
-    title = request.form['title']
-    content = request.form['content']
+
+    # POSTメソッド（送信ボタンを押したとき）の処理
+    if request.method == 'POST':
+        title = request.form['title']
+        content = request.form['content']
+        
+        new_post = Post(title=title, content=content, user_id=session['user_id'])
+        db.session.add(new_post)
+        db.session.commit()
+        
+        flash('日記を投稿しました！')
+        return redirect(url_for('index'))
     
-    # ログインしてる人のIDをsessionから取得して保存！
-    new_post = Post(title=title, content=content, user_id=session['user_id'])
-    
-    db.session.add(new_post)
-    db.session.commit()
-    return "投稿しました！"
+    # GETメソッド（ページを表示したとき）の処理
+    # ここにしっかり到達することが重要です！
+    return render_template('new_post.html')
 
 @app.route('/')
 def index():
     # すべての投稿を日付の新しい順に取得する
     posts = Post.query.order_by(Post.id.desc()).all() 
     return render_template('index.html', posts=posts)
+
+
+@app.route('/logout')
+def logout():
+    # sessionから 'user_id' を取り除いて空にする
+    session.pop('user_id', None)
+    return redirect(url_for('login'))
