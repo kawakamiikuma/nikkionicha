@@ -2,9 +2,7 @@ from flask import Flask
 from flask_sqlalchemy import SQLAlchemy
 from datetime import datetime
 
-app = Flask(__name__)
-app.config['SQLALCHEMY_DATABASE_URI'] = 'sqlite:///nikki.db'
-db = SQLAlchemy(app)
+db = SQLAlchemy()
 
 # 1. ユーザーテーブルを追加
 class User(db.Model):
@@ -37,6 +35,4 @@ class Comment(db.Model):
     post_id = db.Column(db.Integer, db.ForeignKey('post.id'), nullable=False)
     # 追加：誰のコメントか
     user_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False)
-
-with app.app_context():
-    db.create_all()
+    
