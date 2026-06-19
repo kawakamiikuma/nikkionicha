@@ -56,13 +56,6 @@ def ai_auto_comment(title, content):
         return None
 
 # ── 認証 ──────────────────────────────────────────────────
-print("--- 使えるモデル一覧 ---")
-for m in genai.list_models():
-    if 'generateContent' in m.supported_generation_methods:
-        print(f"モデル名: {m.name}")
-print("-----------------------")
-
-
 @app.route('/login', methods=['GET', 'POST'])
 def login():
     if request.method == 'POST':
