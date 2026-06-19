@@ -3,11 +3,18 @@ from flask import flash
 from flask import render_template, request, redirect, url_for
 from database import db, User,Post, Comment
 from flask import session
+from flask_migrate import Migrate
+import pytz
+from datetime import datetime
+
+JST = pytz.timezone('Asia/Tokyo')
+now_jst = datetime.now(JST)
 
 
 app = Flask(__name__)
 app.config['SQLALCHEMY_DATABASE_URI'] = 'sqlite:///nikki.db'
 app.secret_key = 'super-secret-key'
+migrate = Migrate(app, db)
 db.init_app(app)
 
 
@@ -61,8 +68,11 @@ def new_post():
     if request.method == 'POST':
         title = request.form['title']
         content = request.form['content']
+
+        user_id = session['user_id']
+        # この投稿の user_id にセッションの値をセットする
+        new_post = Post(title=title, content=content, user_id=user_id)
         
-        new_post = Post(title=title, content=content, user_id=session['user_id'])
         db.session.add(new_post)
         db.session.commit()
         
@@ -79,6 +89,38 @@ def index():
     posts = Post.query.order_by(Post.id.desc()).all() 
     return render_template('index.html', posts=posts)
 
+
+@app.route('/post/<int:post_id>/comment', methods=['POST'])
+def add_comment(post_id):
+    if 'user_id' not in session:
+        return "ログインしてください"
+    
+    comment_text = request.form['text']
+    new_comment = Comment(text=comment_text, post_id=post_id, user_id=session['user_id'])
+    
+    db.session.add(new_comment)
+    db.session.commit()
+    
+    return redirect(url_for('index'))
+
+# 1. 削除確認ページを表示
+@app.route('/post/<int:post_id>/delete', methods=['GET'])
+def confirm_delete(post_id):
+    post = Post.query.get_or_404(post_id)
+    # 本人かどうかチェック
+    if session.get('user_id') != post.user_id:
+        return "権限がありません！"
+    return render_template('delete.html', post=post)
+
+# 2. 実際に削除を実行
+@app.route('/post/<int:post_id>/delete_confirm', methods=['POST'])
+def perform_delete(post_id):
+    post = Post.query.get_or_404(post_id)
+    if session.get('user_id') == post.user_id:
+        db.session.delete(post)
+        db.session.commit()
+        flash('日記を削除しました。')
+    return redirect(url_for('index'))
 
 @app.route('/logout')
 def logout():

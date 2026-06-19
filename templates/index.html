@@ -12,11 +12,38 @@
       {% endif %}
     {% endwith %}
     
-    {% for post in posts %}
+   {% for post in posts %}
         <div style="border: 1px solid #ccc; padding: 10px; margin: 10px;">
             <h3>{{ post.title }}</h3>
             <p>投稿者: {{ post.user.username }}さん</p>
-            <p>{{ post.content }}</p>
+            <p>投稿日時: 
+              {% if post.created_at %}
+                {{ post.created_at.strftime('%Y-%m-%d %H:%M') }}
+              {% else %}
+                日時不明
+              {% endif %}
+            </p>
+            {% if session.get('user_id') == post.user_id %}
+    <a href="{{ url_for('confirm_delete', post_id=post.id) }}">
+        <button>削除画面へ進む</button>
+    </a>
+{% endif %}
+
+            <p style="font-size: 1.2em;">{{ post.content }}</p>
+
+            <hr>
+
+            <p><strong>コメント:</strong></p>
+            <ul>
+                {% for comment in post.comments %}
+                    <li>{{ comment.user.username }}: {{ comment.text }}</li>
+                {% endfor %}
+            </ul>
+
+            <form action="{{ url_for('add_comment', post_id=post.id) }}" method="POST">
+                <input type="text" name="text" placeholder="コメントを入力..." required>
+                <button type="submit">送信</button>
+            </form>
         </div>
     {% endfor %}
     
