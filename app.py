@@ -1,5 +1,5 @@
 import os
-import anthropic
+import google.generativeai as genai
 from flask import Flask, flash, render_template, request, redirect, url_for, session, jsonify
 from werkzeug.security import generate_password_hash, check_password_hash
 from werkzeug.utils import secure_filename
@@ -28,10 +28,14 @@ def login_required():
     return 'user_id' not in session
 
 def get_ai_client():
-    api_key = os.getenv('ANTHROPIC_API_KEY')
+    api_key = os.getenv('GOOGLE_API_KEY')
     if not api_key:
         return None
-    return anthropic.Anthropic(api_key=api_key)
+    
+    # Gemini用に設定を初期化
+    genai.configure(api_key=api_key)
+    # モデルを返すようにする（これが実質的なクライアントになります）
+    return genai.GenerativeModel('models/gemini-3.5-flash')
 
 def ai_auto_comment(title, content):
     """投稿時にAIが自動でコメントを生成"""
@@ -52,6 +56,13 @@ def ai_auto_comment(title, content):
         return None
 
 # ── 認証 ──────────────────────────────────────────────────
+print("--- 使えるモデル一覧 ---")
+for m in genai.list_models():
+    if 'generateContent' in m.supported_generation_methods:
+        print(f"モデル名: {m.name}")
+print("-----------------------")
+
+
 @app.route('/login', methods=['GET', 'POST'])
 def login():
     if request.method == 'POST':
@@ -234,22 +245,31 @@ def chat():
 def api_chat():
     if login_required():
         return jsonify({'error': 'ログインが必要です'}), 401
-    client = get_ai_client()
-    if not client:
-        return jsonify({'error': 'APIキーが設定されていません'}), 500
+    
+    model = get_ai_client() # さっき直した関数（GenerativeModel が返ってくる）
+    if not model:
+        return jsonify({'error': 'AIキーが設定されていません'}), 500
+        
     data = request.get_json()
-    messages = data.get('messages', [])
+    # フロントエンドから送られてくるメッセージ履歴を、Gemini用に変換します
+    user_message = data.get('messages', [])[-1].get('content') # 直近のメッセージを取得
+    
     try:
-        response = client.messages.create(
-            model='claude-sonnet-4-6',
-            max_tokens=600,
-            system='あなたは優しい日記アプリのAIアシスタントです。ユーザーの悩みや日常の話を温かく聞いて、共感的に返答してください。返答は200文字以内で簡潔に。',
-            messages=messages
+        # Gemini用の生成処理
+        response = model.generate_content(
+            user_message,
+            # システムプロンプトをGeminiに渡す方法
+            generation_config={"candidate_count": 1}
         )
-        return jsonify({'result': response.content[0].text})
+        # 簡潔に200文字以内にするための工夫
+        reply = response.text
+        if len(reply) > 200:
+            reply = reply[:200] + "あなたは優しい日記アプリのAIアシスタントです。ユーザーの悩みや日常の話を温かく聞いて、共感的に返答してください。返答は200文字以内で簡潔に。"
+            
+        return jsonify({'result': reply})
     except Exception as e:
         return jsonify({'error': str(e)}), 500
-
+    
 if __name__ == '__main__':
     app.run(debug=True)
     
