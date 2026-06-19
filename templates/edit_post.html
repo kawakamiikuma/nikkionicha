@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% block title %}日記を編集{% endblock %}
+{% block content %}
+<div class="page-header"><h1>✏️ 日記を編集</h1></div>
+<div class="card">
+    <form action="/edit/{{ post.id }}" method="POST" enctype="multipart/form-data" id="edit-form">
+        <div class="form-group">
+            <label>タイトル</label>
+            <input type="text" name="title" id="edit-title" value="{{ post.title }}" required>
+        </div>
+        <div class="form-group">
+            <label>内容</label>
+            <textarea name="content" id="edit-content" required>{{ post.content }}</textarea>
+        </div>
+
+        <!-- AI提案エリア -->
+        <div class="ai-suggest-box">
+            <div style="font-size:13px;color:#888;margin-bottom:8px">🤖 AIに手伝ってもらう</div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+                <button type="button" class="btn-ai" onclick="getAISuggest('continue')">📝 続きを書いてもらう</button>
+                <button type="button" class="btn-ai" onclick="getAISuggest('improve')">✨ 改善案を出してもらう</button>
+            </div>
+            <div id="ai-suggest-result" style="display:none;margin-top:12px">
+                <div style="font-size:13px;color:#888;margin-bottom:6px">AIの提案：</div>
+                <div id="ai-suggest-text" style="background:#f9f6f3;border-radius:8px;padding:10px 12px;font-size:14px;line-height:1.7;color:#555;white-space:pre-wrap"></div>
+                <button type="button" class="btn-ai" style="margin-top:8px" onclick="applyAISuggest()">↩️ 内容に反映する</button>
+            </div>
+            <div id="ai-suggest-loading" style="display:none;font-size:13px;color:#aaa;margin-top:8px">生成中...</div>
+        </div>
+
+        {% if post.image_path %}
+        <div class="form-group">
+            <label>現在の画像</label><br>
+            <img src="{{ url_for('static', filename='uploads/' + post.image_path) }}" style="max-width:200px;border-radius:8px;margin-top:4px">
+        </div>
+        {% endif %}
+        <div class="form-group">
+            <label>新しい画像に変更（任意）</label>
+            <input type="file" name="image" accept="image/*">
+        </div>
+        <div style="display:flex;gap:10px">
+            <button type="submit" class="btn-main">更新する</button>
+            <a href="/mypage" style="padding:10px 20px;color:#888;text-decoration:none;font-size:14px;line-height:1.8">キャンセル</a>
+        </div>
+    </form>
+</div>
+
+<script>
+let aiSuggestText = '';
+async function getAISuggest(mode) {
+    const title = document.getElementById('edit-title').value;
+    const content = document.getElementById('edit-content').value;
+    document.getElementById('ai-suggest-result').style.display = 'none';
+    document.getElementById('ai-suggest-loading').style.display = 'block';
+    try {
+        const res = await fetch('/api/ai_suggest', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({title, content, mode})
+        });
+        const data = await res.json();
+        aiSuggestText = data.result || data.error || 'エラーが発生しました';
+        document.getElementById('ai-suggest-text').textContent = aiSuggestText;
+        document.getElementById('ai-suggest-result').style.display = 'block';
+    } catch(e) {
+        document.getElementById('ai-suggest-text').textContent = 'エラーが発生しました';
+        document.getElementById('ai-suggest-result').style.display = 'block';
+    }
+    document.getElementById('ai-suggest-loading').style.display = 'none';
+}
+function applyAISuggest() {
+    const textarea = document.getElementById('edit-content');
+    textarea.value = textarea.value + '\n\n' + aiSuggestText;
+    document.getElementById('ai-suggest-result').style.display = 'none';
+}
+</script>
+{% endblock %}

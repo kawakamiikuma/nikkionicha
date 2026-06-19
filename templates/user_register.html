@@ -1,16 +1,15 @@
-<!DOCTYPE html>
-<html lang="ja">
-<head>
-    <meta charset="UTF-8">
-    <title>ユーザー登録</title>
-</head>
-<body>
+{% extends "base.html" %}
+{% block title %}新規登録{% endblock %}
+{% block content %}
+<div class="auth-box">
     <h1>新規ユーザー登録</h1>
-    <form action="/register" method="POST">
-        <p>ユーザー名: <input type="text" name="username" required></p>
-        <p>パスワード: <input type="password" name="password" required></p>
-        <button type="submit">登録する</button>
-    </form>
-    <p>すでに登録済みですか？ <a href="/login">ログインはこちら</a></p>
-</body>
-</html>
+    <div class="card">
+        <form action="/register" method="POST">
+            <div class="form-group"><label>ユーザー名</label><input type="text" name="username" required></div>
+            <div class="form-group"><label>パスワード</label><input type="password" name="password" required></div>
+            <button type="submit" class="btn-main" style="width:100%">登録する</button>
+        </form>
+    </div>
+    <div class="sub-link">すでにアカウントをお持ちの方は <a href="/login">ログイン</a></div>
+</div>
+{% endblock %}

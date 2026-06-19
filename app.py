@@ -1,44 +1,68 @@
-from flask import Flask
-from flask import flash
-from flask import render_template, request, redirect, url_for
-from database import db, User,Post, Comment
-from flask import session
-from flask_migrate import Migrate
-import pytz
-from datetime import datetime
+import os
+import anthropic
+from flask import Flask, flash, render_template, request, redirect, url_for, session, jsonify
+from werkzeug.security import generate_password_hash, check_password_hash
+from werkzeug.utils import secure_filename
+from database import db, User, Post, Comment, Like
+from dotenv import load_dotenv
 
-JST = pytz.timezone('Asia/Tokyo')
-now_jst = datetime.now(JST)
+load_dotenv()
 
+UPLOAD_FOLDER = os.path.join(os.path.dirname(__file__), 'static', 'uploads')
+ALLOWED_EXTENSIONS = {'png', 'jpg', 'jpeg', 'gif', 'webp'}
 
 app = Flask(__name__)
 app.config['SQLALCHEMY_DATABASE_URI'] = 'sqlite:///nikki.db'
-app.secret_key = 'super-secret-key'
-migrate = Migrate(app, db)
+app.config['SECRET_KEY'] = 'super-secret-key'
+app.config['UPLOAD_FOLDER'] = UPLOAD_FOLDER
+app.config['MAX_CONTENT_LENGTH'] = 5 * 1024 * 1024
 db.init_app(app)
-
 
 with app.app_context():
     db.create_all()
 
-# ログインページを表示するルート
+def allowed_file(filename):
+    return '.' in filename and filename.rsplit('.', 1)[1].lower() in ALLOWED_EXTENSIONS
+
+def login_required():
+    return 'user_id' not in session
+
+def get_ai_client():
+    api_key = os.getenv('ANTHROPIC_API_KEY')
+    if not api_key:
+        return None
+    return anthropic.Anthropic(api_key=api_key)
+
+def ai_auto_comment(title, content):
+    """投稿時にAIが自動でコメントを生成"""
+    client = get_ai_client()
+    if not client:
+        return None
+    try:
+        message = client.messages.create(
+            model='claude-sonnet-4-6',
+            max_tokens=300,
+            messages=[{
+                'role': 'user',
+                'content': f'以下の日記を読んで、温かく共感的な一言コメントを100文字以内で返してください。絵文字を1〜2個使ってOKです。コメントだけ返してください。\n\nタイトル: {title}\n内容: {content}'
+            }]
+        )
+        return message.content[0].text
+    except Exception:
+        return None
+
+# ── 認証 ──────────────────────────────────────────────────
 @app.route('/login', methods=['GET', 'POST'])
 def login():
     if request.method == 'POST':
-        # ここでフォームから送られてきた username と password を受け取る
         username = request.form['username']
         password = request.form['password']
-        
         user = User.query.filter_by(username=username).first()
-        
-        if user and user.password == password:
-            session['user_id'] = user.id  # ここでやっと user.id が使える！
+        if user and check_password_hash(user.password, password):
+            session['user_id'] = user.id
+            session['username'] = user.username
             return redirect(url_for('index'))
-        else:
-            return "ログインできません。ユーザー名かパスワードが違います。<a href='/login'>ログインページへ</a>"
-        
-        # TODO: ここでDBのUserテーブルを検索して、ログイン判定を行う処理を書く
-        
+        flash('ユーザー名かパスワードが違います。', 'error')
     return render_template('login.html')
 
 @app.route('/register', methods=['GET', 'POST'])
@@ -46,84 +70,170 @@ def register():
     if request.method == 'POST':
         username = request.form['username']
         password = request.form['password']
-        
-        # 新しいユーザーを作成
-        new_user = User(username=username, password=password)
-        
-        # データベースに保存
+        if User.query.filter_by(username=username).first():
+            flash('そのユーザー名はすでに使われています。', 'error')
+            return render_template('user_register.html')
+        new_user = User(username=username, password=generate_password_hash(password))
         db.session.add(new_user)
         db.session.commit()
-        
+        flash('登録が完了しました！ログインしてください。', 'success')
         return redirect(url_for('login'))
-        
     return render_template('user_register.html')
-
-@app.route('/new_post', methods=['GET', 'POST'])
-def new_post():
-    # ログインチェック
-    if 'user_id' not in session:
-        return "ログインしていないと投稿できません！ <a href='/login'>ログインページへ</a>"
-
-    # POSTメソッド（送信ボタンを押したとき）の処理
-    if request.method == 'POST':
-        title = request.form['title']
-        content = request.form['content']
-
-        user_id = session['user_id']
-        # この投稿の user_id にセッションの値をセットする
-        new_post = Post(title=title, content=content, user_id=user_id)
-        
-        db.session.add(new_post)
-        db.session.commit()
-        
-        flash('日記を投稿しました！')
-        return redirect(url_for('index'))
-    
-    # GETメソッド（ページを表示したとき）の処理
-    # ここにしっかり到達することが重要です！
-    return render_template('new_post.html')
-
-@app.route('/')
-def index():
-    # すべての投稿を日付の新しい順に取得する
-    posts = Post.query.order_by(Post.id.desc()).all() 
-    return render_template('index.html', posts=posts)
-
-
-@app.route('/post/<int:post_id>/comment', methods=['POST'])
-def add_comment(post_id):
-    if 'user_id' not in session:
-        return "ログインしてください"
-    
-    comment_text = request.form['text']
-    new_comment = Comment(text=comment_text, post_id=post_id, user_id=session['user_id'])
-    
-    db.session.add(new_comment)
-    db.session.commit()
-    
-    return redirect(url_for('index'))
-
-# 1. 削除確認ページを表示
-@app.route('/post/<int:post_id>/delete', methods=['GET'])
-def confirm_delete(post_id):
-    post = Post.query.get_or_404(post_id)
-    # 本人かどうかチェック
-    if session.get('user_id') != post.user_id:
-        return "権限がありません！"
-    return render_template('delete.html', post=post)
-
-# 2. 実際に削除を実行
-@app.route('/post/<int:post_id>/delete_confirm', methods=['POST'])
-def perform_delete(post_id):
-    post = Post.query.get_or_404(post_id)
-    if session.get('user_id') == post.user_id:
-        db.session.delete(post)
-        db.session.commit()
-        flash('日記を削除しました。')
-    return redirect(url_for('index'))
 
 @app.route('/logout')
 def logout():
-    # sessionから 'user_id' を取り除いて空にする
-    session.pop('user_id', None)
+    session.clear()
     return redirect(url_for('login'))
+
+# ── 投稿一覧（検索対応） ───────────────────────────────────
+@app.route('/')
+def index():
+    if login_required():
+        return redirect(url_for('login'))
+    q = request.args.get('q', '').strip()
+    query = Post.query.order_by(Post.id.desc())
+    if q:
+        query = query.filter(Post.title.contains(q) | Post.content.contains(q))
+    posts = query.all()
+    liked_ids = {l.post_id for l in Like.query.filter_by(user_id=session['user_id']).all()}
+    return render_template('index.html', posts=posts, liked_ids=liked_ids, q=q)
+
+# ── マイページ ─────────────────────────────────────────────
+@app.route('/mypage')
+def mypage():
+    if login_required():
+        return redirect(url_for('login'))
+    posts = Post.query.filter_by(user_id=session['user_id']).order_by(Post.id.desc()).all()
+    liked_ids = {l.post_id for l in Like.query.filter_by(user_id=session['user_id']).all()}
+    return render_template('mypage.html', posts=posts, liked_ids=liked_ids)
+
+# ── 新規投稿（AI自動コメント付き） ────────────────────────
+@app.route('/new_post', methods=['GET', 'POST'])
+def new_post():
+    if login_required():
+        return redirect(url_for('login'))
+    if request.method == 'POST':
+        title = request.form['title']
+        content = request.form['content']
+        image_path = None
+        file = request.files.get('image')
+        if file and file.filename and allowed_file(file.filename):
+            filename = secure_filename(file.filename)
+            os.makedirs(app.config['UPLOAD_FOLDER'], exist_ok=True)
+            file.save(os.path.join(app.config['UPLOAD_FOLDER'], filename))
+            image_path = filename
+        # AIコメント生成
+        ai_comment = ai_auto_comment(title, content)
+        post = Post(title=title, content=content, image_path=image_path,
+                    user_id=session['user_id'], ai_comment=ai_comment)
+        db.session.add(post)
+        db.session.commit()
+        flash('日記を投稿しました！', 'success')
+        return redirect(url_for('index'))
+    return render_template('new_post.html')
+
+# ── 編集 ───────────────────────────────────────────────────
+@app.route('/edit/<int:post_id>', methods=['GET', 'POST'])
+def edit_post(post_id):
+    if login_required():
+        return redirect(url_for('login'))
+    post = Post.query.get_or_404(post_id)
+    if post.user_id != session['user_id']:
+        flash('他の人の日記は編集できません。', 'error')
+        return redirect(url_for('index'))
+    if request.method == 'POST':
+        post.title = request.form['title']
+        post.content = request.form['content']
+        file = request.files.get('image')
+        if file and file.filename and allowed_file(file.filename):
+            filename = secure_filename(file.filename)
+            os.makedirs(app.config['UPLOAD_FOLDER'], exist_ok=True)
+            file.save(os.path.join(app.config['UPLOAD_FOLDER'], filename))
+            post.image_path = filename
+        db.session.commit()
+        flash('日記を更新しました！', 'success')
+        return redirect(url_for('mypage'))
+    return render_template('edit_post.html', post=post)
+
+# ── 削除 ───────────────────────────────────────────────────
+@app.route('/delete/<int:post_id>', methods=['POST'])
+def delete_post(post_id):
+    if login_required():
+        return redirect(url_for('login'))
+    post = Post.query.get_or_404(post_id)
+    if post.user_id != session['user_id']:
+        flash('他の人の日記は削除できません。', 'error')
+        return redirect(url_for('index'))
+    db.session.delete(post)
+    db.session.commit()
+    flash('日記を削除しました。', 'success')
+    return redirect(url_for('mypage'))
+
+# ── いいね ─────────────────────────────────────────────────
+@app.route('/like/<int:post_id>', methods=['POST'])
+def like_post(post_id):
+    if login_required():
+        return redirect(url_for('login'))
+    existing = Like.query.filter_by(post_id=post_id, user_id=session['user_id']).first()
+    if existing:
+        db.session.delete(existing)
+    else:
+        db.session.add(Like(post_id=post_id, user_id=session['user_id']))
+    db.session.commit()
+    return redirect(request.form.get('next', url_for('index')))
+
+# ── AI: 続き・改善案の提案（API） ─────────────────────────
+@app.route('/api/ai_suggest', methods=['POST'])
+def ai_suggest():
+    if login_required():
+        return jsonify({'error': 'ログインが必要です'}), 401
+    client = get_ai_client()
+    if not client:
+        return jsonify({'error': 'APIキーが設定されていません'}), 500
+    data = request.get_json()
+    title = data.get('title', '')
+    content = data.get('content', '')
+    mode = data.get('mode', 'continue')  # 'continue' or 'improve'
+    if mode == 'continue':
+        prompt = f'以下の日記の続きを150文字程度で自然に書いてください。続きの文章だけ返してください。\n\nタイトル: {title}\n内容: {content}'
+    else:
+        prompt = f'以下の日記をより読みやすく感情豊かに改善した版を200文字以内で書いてください。改善した文章だけ返してください。\n\nタイトル: {title}\n内容: {content}'
+    try:
+        message = client.messages.create(
+            model='claude-sonnet-4-6',
+            max_tokens=400,
+            messages=[{'role': 'user', 'content': prompt}]
+        )
+        return jsonify({'result': message.content[0].text})
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+# ── AIチャット（API） ──────────────────────────────────────
+@app.route('/chat')
+def chat():
+    if login_required():
+        return redirect(url_for('login'))
+    return render_template('chat.html')
+
+@app.route('/api/chat', methods=['POST'])
+def api_chat():
+    if login_required():
+        return jsonify({'error': 'ログインが必要です'}), 401
+    client = get_ai_client()
+    if not client:
+        return jsonify({'error': 'APIキーが設定されていません'}), 500
+    data = request.get_json()
+    messages = data.get('messages', [])
+    try:
+        response = client.messages.create(
+            model='claude-sonnet-4-6',
+            max_tokens=600,
+            system='あなたは優しい日記アプリのAIアシスタントです。ユーザーの悩みや日常の話を温かく聞いて、共感的に返答してください。返答は200文字以内で簡潔に。',
+            messages=messages
+        )
+        return jsonify({'result': response.content[0].text})
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+if __name__ == '__main__':
+    app.run(debug=True)

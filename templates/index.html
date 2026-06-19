@@ -1,54 +1,42 @@
-<!DOCTYPE html>
-<html>
-<body>
-    <h1>みんなの日記</h1>
-    {% with messages = get_flashed_messages() %}
-      {% if messages %}
-        <div style="background-color: #d4edda; border: 1px solid #c3e6cb; padding: 10px; margin: 10px;">
-          {% for message in messages %}
-            {{ message }}
-          {% endfor %}
-        </div>
-      {% endif %}
-    {% endwith %}
-    
-   {% for post in posts %}
-        <div style="border: 1px solid #ccc; padding: 10px; margin: 10px;">
-            <h3>{{ post.title }}</h3>
-            <p>投稿者: {{ post.user.username }}さん</p>
-            <p>投稿日時: 
-              {% if post.created_at %}
-                {{ post.created_at.strftime('%Y-%m-%d %H:%M') }}
-              {% else %}
-                日時不明
-              {% endif %}
-            </p>
-            {% if session.get('user_id') == post.user_id %}
-    <a href="{{ url_for('confirm_delete', post_id=post.id) }}">
-        <button>削除画面へ進む</button>
-    </a>
+{% extends "base.html" %}
+{% block title %}みんなの日記{% endblock %}
+{% block content %}
+<div class="page-header">
+    <h1>📔 みんなの日記</h1>
+    <form class="search-bar" action="/" method="GET">
+        <input type="text" name="q" placeholder="キーワード検索..." value="{{ q }}">
+        <button type="submit">🔍</button>
+    </form>
+</div>
+{% if q %}
+    <p style="font-size:14px;color:#999;margin-bottom:1rem">「{{ q }}」の検索結果: {{ posts|length }}件</p>
 {% endif %}
-
-            <p style="font-size: 1.2em;">{{ post.content }}</p>
-
-            <hr>
-
-            <p><strong>コメント:</strong></p>
-            <ul>
-                {% for comment in post.comments %}
-                    <li>{{ comment.user.username }}: {{ comment.text }}</li>
-                {% endfor %}
-            </ul>
-
-            <form action="{{ url_for('add_comment', post_id=post.id) }}" method="POST">
-                <input type="text" name="text" placeholder="コメントを入力..." required>
-                <button type="submit">送信</button>
+{% if posts %}
+    {% for post in posts %}
+    <div class="card">
+        <h3>{{ post.title }}</h3>
+        <div class="meta">{{ post.author.username }}さん ・ {{ post.created_at.strftime('%Y/%m/%d %H:%M') }}</div>
+        {% if post.image_path %}
+            <img src="{{ url_for('static', filename='uploads/' + post.image_path) }}" alt="投稿画像">
+        {% endif %}
+        <p>{{ post.content }}</p>
+        {% if post.ai_comment %}
+        <div class="ai-comment">
+            <span class="ai-label">🤖 AI</span>
+            {{ post.ai_comment }}
+        </div>
+        {% endif %}
+        <div class="card-actions">
+            <form action="/like/{{ post.id }}" method="POST" style="display:inline">
+                <input type="hidden" name="next" value="{{ request.url }}">
+                <button type="submit" class="btn-like {{ 'liked' if post.id in liked_ids else '' }}">
+                    ❤️ {{ post.likes|length }}
+                </button>
             </form>
         </div>
+    </div>
     {% endfor %}
-    
-    <a href="/new_post">日記を書く</a>
-
-    <a href="/logout">ログアウトする</a>
-</body>
-</html>
+{% else %}
+    <div class="empty">{% if q %}検索結果がありません{% else %}まだ日記がありません{% endif %}</div>
+{% endif %}
+{% endblock %}

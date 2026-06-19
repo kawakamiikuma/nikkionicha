@@ -1,15 +1,22 @@
-<!DOCTYPE html>
-<html lang="ja">
-<head>
-    <meta charset="UTF-8">
-    <title>日記を投稿する</title>
-</head>
-<body>
-    <h1>日記を書く</h1>
-<form action="/new_post" method="POST">
-    <input type="text" name="title" placeholder="タイトル">
-    <textarea name="content" placeholder="内容"></textarea>
-    <button type="submit">投稿する</button>
-</form>
-</body>
-</html>
+{% extends "base.html" %}
+{% block title %}日記を書く{% endblock %}
+{% block content %}
+<div class="page-header"><h1>✏️ 日記を書く</h1></div>
+<div class="card">
+    <form action="/new_post" method="POST" enctype="multipart/form-data">
+        <div class="form-group">
+            <label>タイトル</label>
+            <input type="text" name="title" placeholder="今日のタイトル" required>
+        </div>
+        <div class="form-group">
+            <label>内容</label>
+            <textarea name="content" placeholder="今日はどんな一日でしたか？" required></textarea>
+        </div>
+        <div class="form-group">
+            <label>画像（任意・5MB以下）</label>
+            <input type="file" name="image" accept="image/*">
+        </div>
+        <button type="submit" class="btn-main">投稿する</button>
+    </form>
+</div>
+{% endblock %}
