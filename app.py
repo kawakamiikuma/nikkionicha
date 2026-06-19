@@ -182,6 +182,21 @@ def like_post(post_id):
     db.session.commit()
     return redirect(request.form.get('next', url_for('index')))
 
+# ── コメント機能 ──────────────────────────────────────────
+@app.route('/post/<int:post_id>/comment', methods=['POST'])
+def add_comment(post_id):
+    if login_required():
+        return redirect(url_for('login'))
+    
+    text = request.form.get('text', '').strip()
+    if text:
+        new_comment = Comment(text=text, post_id=post_id, user_id=session['user_id'])
+        db.session.add(new_comment)
+        db.session.commit()
+        flash('コメントを投稿しました！', 'success')
+    
+    return redirect(url_for('index'))
+
 # ── AI: 続き・改善案の提案（API） ─────────────────────────
 @app.route('/api/ai_suggest', methods=['POST'])
 def ai_suggest():
@@ -237,3 +252,5 @@ def api_chat():
 
 if __name__ == '__main__':
     app.run(debug=True)
+    
+

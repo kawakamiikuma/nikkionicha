@@ -34,6 +34,19 @@
                 </button>
             </form>
         </div>
+        <div class="comments-section" style="margin-top: 15px; border-top: 1px solid #eee; padding-top: 10px;">
+        {% for comment in post.comments %}
+            <div style="font-size: 13px; margin-bottom: 5px;">
+                <strong>{{ comment.user.username }}</strong>: {{ comment.text }}
+            </div>
+        {% endfor %}
+
+        <form action="/post/{{ post.id }}/comment" method="POST" style="margin-top: 10px;">
+            <input type="text" name="text" placeholder="コメントを書く..." required
+               style="width: 70%; padding: 5px; border-radius: 15px; border: 1px solid #ddd;">
+            <button type="submit" class="btn-sm">送信</button>
+        </form>
+    </div>
     </div>
     {% endfor %}
 {% else %}
