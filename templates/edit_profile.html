@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}プロフィール編集{% endblock %}
+{% block content %}
+<div class="page-header"><h1>👤 プロフィール編集</h1></div>
+<div class="card">
+    <form action="/profile/edit" method="POST" enctype="multipart/form-data">
+
+        <!-- 現在のアイコン -->
+        <div style="text-align:center;margin-bottom:1.5rem;">
+            {% if user.avatar %}
+                <img src="{{ url_for('static', filename='uploads/' + user.avatar) }}"
+                     style="width:80px;height:80px;border-radius:50%;object-fit:cover;border:3px solid #f0e8e0;">
+            {% else %}
+                <div style="width:80px;height:80px;border-radius:50%;background:#f0e8e0;display:flex;align-items:center;justify-content:center;font-size:40px;margin:0 auto;">👤</div>
+            {% endif %}
+        </div>
+
+        <div class="form-group">
+            <label>アイコン画像（PNG・JPG・GIF・WEBP / 5MB以下）</label>
+            <input type="file" name="avatar" accept="image/*">
+        </div>
+
+        <div class="form-group">
+            <label>表示名（空白の場合はユーザー名が使われます）</label>
+            <input type="text" name="display_name" maxlength="50"
+                   value="{{ user.display_name or '' }}"
+                   placeholder="{{ user.username }}">
+        </div>
+
+        <div style="display:flex;gap:10px;">
+            <button type="submit" class="btn-main">保存する</button>
+            <a href="/mypage" style="padding:10px 20px;color:#888;text-decoration:none;font-size:14px;line-height:1.8;">キャンセル</a>
+        </div>
+    </form>
+</div>
+{% endblock %}

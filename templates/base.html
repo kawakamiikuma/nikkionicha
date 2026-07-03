@@ -12,8 +12,10 @@
         .nav-links { display: flex; gap: 8px; align-items: center; }
         .nav-links a { color: #8b6f5e; text-decoration: none; font-size: 14px; padding: 6px 14px; border-radius: 20px; transition: background .15s; }
         .nav-links a:hover { background: #f0e8e0; }
+        .nav-links a.active { background: #f0e8e0; font-weight: bold; color: #5a3e35; }
         .nav-links a.btn-primary { background: #c49a8a; color: #fff; }
         .nav-links a.btn-primary:hover { background: #b08070; }
+        .nav-links a.btn-primary.active { background: #8b6f5e; color: #fff; }
         .nav-user { font-size: 13px; color: #aaa; }
         .container { max-width: 760px; margin: 2rem auto; padding: 0 1rem; }
         .flash-messages { margin-bottom: 1rem; }
@@ -65,13 +67,13 @@
     <div class="nav-links">
         {% if session.user_id %}
             <span class="nav-user">{{ session.username }}さん</span>
-            <a href="/mypage">マイページ</a>
-            <a href="/chat">💬 AI相談</a>
-            <a href="/new_post" class="btn-primary">✏️ 書く</a>
-            <a href="/logout">ログアウト</a>
+            <a href="/mypage" class="{{ 'active' if request.path == '/mypage' else '' }}">マイページ</a>
+            <a href="/chat" class="{{ 'active' if request.path == '/chat' else '' }}">💬 AI相談</a>
+            <a href="/new_post" class="btn-primary {{ 'active' if request.path == '/new_post' else '' }}">✏️ 書く</a>
+            <a href="#" onclick="confirmLogout(event)">ログアウト</a>
         {% else %}
-            <a href="/login">ログイン</a>
-            <a href="/register" class="btn-primary">新規登録</a>
+            <a href="/login" class="{{ 'active' if request.path == '/login' else '' }}">ログイン</a>
+            <a href="/register" class="btn-primary {{ 'active' if request.path == '/register' else '' }}">新規登録</a>
         {% endif %}
     </div>
 </nav>
@@ -87,5 +89,30 @@
     {% endwith %}
     {% block content %}{% endblock %}
 </div>
+<!-- ログアウト確認モーダル -->
+<div id="logout-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.35);z-index:1000;align-items:center;justify-content:center;">
+    <div style="background:#fff;border-radius:16px;padding:2rem;max-width:320px;width:90%;text-align:center;box-shadow:0 8px 32px rgba(0,0,0,0.15);">
+        <div style="font-size:32px;margin-bottom:0.75rem">👋</div>
+        <p style="font-size:16px;color:#5a3e35;font-weight:bold;margin-bottom:0.5rem">ログアウトしますか？</p>
+        <p style="font-size:13px;color:#aaa;margin-bottom:1.5rem">またいつでも戻ってきてね！</p>
+        <div style="display:flex;gap:10px;justify-content:center">
+            <a href="/logout" style="padding:10px 28px;background:#c49a8a;color:#fff;border-radius:20px;text-decoration:none;font-size:14px;font-weight:bold;">はい</a>
+            <button onclick="closeLogout()" style="padding:10px 28px;background:#f0e8e0;color:#8b6f5e;border-radius:20px;border:none;font-size:14px;cursor:pointer;font-family:inherit;font-weight:bold;">いいえ</button>
+        </div>
+    </div>
+</div>
+<script>
+function confirmLogout(e) {
+    e.preventDefault();
+    const modal = document.getElementById('logout-modal');
+    modal.style.display = 'flex';
+}
+function closeLogout() {
+    document.getElementById('logout-modal').style.display = 'none';
+}
+document.getElementById('logout-modal').addEventListener('click', function(e) {
+    if (e.target === this) closeLogout();
+});
+</script>
 </body>
 </html>

@@ -7,6 +7,8 @@ class User(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     username = db.Column(db.String(50), unique=True, nullable=False)
     password = db.Column(db.String(200), nullable=False)
+    display_name = db.Column(db.String(50))   # 表示名（未設定ならusernameを使う）
+    avatar = db.Column(db.String(200))         # アイコン画像ファイル名
     posts = db.relationship('Post', backref='author', lazy=True)
 
 class Post(db.Model):
