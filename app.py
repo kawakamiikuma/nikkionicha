@@ -364,38 +364,26 @@ def api_chat():
     user_message = data.get('messages', [])[-1].get('content') # 直近のメッセージを取得
     
     try:
-        # Gemini用の生成処理
-        response = model.generate_content(
-            user_message,
-            # システムプロンプトをGeminiに渡す方法
-            generation_config={"candidate_count": 1}
-        )
-        # 簡潔に200文字以内にするための工夫
-        reply = response.text
-        if len(reply) > 200:
-            reply = reply[:200] + "あなたは優しい日記アプリのAIアシスタントです。ユーザーの悩みや日常の話を温かく聞いて、共感的に返答してください。返答は200文字以内で簡潔に。"
-            
-        return jsonify({'result': reply})
-
+        # 新しい実装（system_instruction を使う方）を全面的に採用します
         system_instruction = 'あなたは優しい日記アプリのAIアシスタントです。ユーザーの悩みや日常の話を温かく聞いて、共感的に返答してください。返答は200文字以内で簡潔に。'
         chat_model = genai.GenerativeModel('gemini-2.0-flash', system_instruction=system_instruction)
+        
         history = []
         for m in messages[:-1]:
             role = 'user' if m['role'] == 'user' else 'model'
             history.append({'role': role, 'parts': [m['content']]})
+            
         chat_session = chat_model.start_chat(history=history)
         last_message = messages[-1]['content']
         response = chat_session.send_message(last_message)
+        
         return jsonify({'result': response.text})
 
     except Exception as e:
+        # エラーの内容をターミナルに出すと解決が早いです
+        print(f"エラー発生: {e}")
         return jsonify({'error': str(e)}), 500
     
 if __name__ == '__main__':
 
     app.run(debug=True)
-    
-
-
-    app.run(debug=True)
-
