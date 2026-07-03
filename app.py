@@ -102,6 +102,17 @@ def index():
     liked_ids = {l.post_id for l in Like.query.filter_by(user_id=session['user_id']).all()}
     return render_template('index.html', posts=posts, liked_ids=liked_ids, q=q)
 
+#--------------------------------
+@app.route('/user/<int:user_id>')
+def user_profile(user_id):
+    # 指定されたIDのユーザーを取得
+    target_user = User.query.get_or_404(user_id)
+    
+    # そのユーザーの投稿を全て取得（最新順）
+    posts = Post.query.filter_by(user_id=user_id).order_by(Post.id.desc()).all()
+    
+    return render_template('user_profile.html', user=target_user, posts=posts)
+
 # ── マイページ ─────────────────────────────────────────────
 @app.route('/mypage')
 def mypage():
