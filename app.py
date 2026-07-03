@@ -1,5 +1,5 @@
 import os
-import anthropic
+import google.generativeai as genai
 from flask import Flask, flash, render_template, request, redirect, url_for, session, jsonify
 from werkzeug.security import generate_password_hash, check_password_hash
 from werkzeug.utils import secure_filename
@@ -27,27 +27,22 @@ def allowed_file(filename):
 def login_required():
     return 'user_id' not in session
 
-def get_ai_client():
-    api_key = os.getenv('ANTHROPIC_API_KEY')
+def get_gemini_model():
+    api_key = os.getenv('GOOGLE_API_KEY')
     if not api_key:
         return None
-    return anthropic.Anthropic(api_key=api_key)
+    genai.configure(api_key=api_key)
+    return genai.GenerativeModel('gemini-2.0-flash')
 
 def ai_auto_comment(title, content):
     """投稿時にAIが自動でコメントを生成"""
-    client = get_ai_client()
-    if not client:
+    model = get_gemini_model()
+    if not model:
         return None
     try:
-        message = client.messages.create(
-            model='claude-sonnet-4-6',
-            max_tokens=300,
-            messages=[{
-                'role': 'user',
-                'content': f'以下の日記を読んで、温かく共感的な一言コメントを100文字以内で返してください。絵文字を1〜2個使ってOKです。コメントだけ返してください。\n\nタイトル: {title}\n内容: {content}'
-            }]
-        )
-        return message.content[0].text
+        prompt = f'以下の日記を読んで、温かく共感的な一言コメントを100文字以内で返してください。絵文字を1〜2個使ってOKです。コメントだけ返してください。\n\nタイトル: {title}\n内容: {content}'
+        response = model.generate_content(prompt)
+        return response.text
     except Exception:
         return None
 
@@ -187,8 +182,8 @@ def like_post(post_id):
 def ai_suggest():
     if login_required():
         return jsonify({'error': 'ログインが必要です'}), 401
-    client = get_ai_client()
-    if not client:
+    model = get_gemini_model()
+    if not model:
         return jsonify({'error': 'APIキーが設定されていません'}), 500
     data = request.get_json()
     title = data.get('title', '')
@@ -199,12 +194,8 @@ def ai_suggest():
     else:
         prompt = f'以下の日記をより読みやすく感情豊かに改善した版を200文字以内で書いてください。改善した文章だけ返してください。\n\nタイトル: {title}\n内容: {content}'
     try:
-        message = client.messages.create(
-            model='claude-sonnet-4-6',
-            max_tokens=400,
-            messages=[{'role': 'user', 'content': prompt}]
-        )
-        return jsonify({'result': message.content[0].text})
+        response = model.generate_content(prompt)
+        return jsonify({'result': response.text})
     except Exception as e:
         return jsonify({'error': str(e)}), 500
 
@@ -219,19 +210,22 @@ def chat():
 def api_chat():
     if login_required():
         return jsonify({'error': 'ログインが必要です'}), 401
-    client = get_ai_client()
-    if not client:
+    model = get_gemini_model()
+    if not model:
         return jsonify({'error': 'APIキーが設定されていません'}), 500
     data = request.get_json()
     messages = data.get('messages', [])
     try:
-        response = client.messages.create(
-            model='claude-sonnet-4-6',
-            max_tokens=600,
-            system='あなたは優しい日記アプリのAIアシスタントです。ユーザーの悩みや日常の話を温かく聞いて、共感的に返答してください。返答は200文字以内で簡潔に。',
-            messages=messages
-        )
-        return jsonify({'result': response.content[0].text})
+        system_instruction = 'あなたは優しい日記アプリのAIアシスタントです。ユーザーの悩みや日常の話を温かく聞いて、共感的に返答してください。返答は200文字以内で簡潔に。'
+        chat_model = genai.GenerativeModel('gemini-2.0-flash', system_instruction=system_instruction)
+        history = []
+        for m in messages[:-1]:
+            role = 'user' if m['role'] == 'user' else 'model'
+            history.append({'role': role, 'parts': [m['content']]})
+        chat_session = chat_model.start_chat(history=history)
+        last_message = messages[-1]['content']
+        response = chat_session.send_message(last_message)
+        return jsonify({'result': response.text})
     except Exception as e:
         return jsonify({'error': str(e)}), 500
 
