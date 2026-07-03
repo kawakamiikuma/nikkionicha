@@ -121,6 +121,7 @@ def edit_profile():
     if request.method == 'POST':
         display_name = request.form.get('display_name', '').strip()
         user.display_name = display_name if display_name else None
+        user.bio = request.form.get('bio', '').strip()
         file = request.files.get('avatar')
         if file and file.filename and allowed_file(file.filename):
             filename = 'avatar_' + str(user.id) + '_' + secure_filename(file.filename)
@@ -285,7 +286,7 @@ def is_inappropriate(text):
         return False
 
 @app.route('/api/comment/<int:post_id>', methods=['POST'])
-def add_comment(post_id):
+def add_comment_api(post_id):
     if login_required():
         return jsonify({'error': 'ログインが必要です'}), 401
     post = Post.query.get_or_404(post_id)

@@ -18,7 +18,10 @@
         <div style="font-size:18px;font-weight:bold;color:#5a3e35;">{{ current_user.display_name or current_user.username }}</div>
         <div style="font-size:12px;color:#aaa;margin-top:2px;">@{{ current_user.username }}</div>
     </div>
-    <a href="/profile/edit" class="btn-sm edit" style="white-space:nowrap;">✏️ 編集</a>
+    <div style="font-size:14px; color:#666; margin-top:8px; line-height:1.4;">
+            {{ current_user.bio or '自己紹介はまだありません。' }}
+        </div>
+    <a href="/profile/edit" class="btn-sm edit" style="white-spaces:nowrap;">✏️ 編集</a>
 </div>
 {% if posts %}
     {% for post in posts %}

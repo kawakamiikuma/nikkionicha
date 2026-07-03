@@ -27,6 +27,11 @@
                    placeholder="{{ user.username }}">
         </div>
 
+        <div class="form-group">
+    <label>自己紹介文（200文字以内）</label>
+    <textarea name="bio" rows="4" maxlength="200" style="width:100%; padding:10px; border:1px solid #ddd; border-radius:5px;">{{ user.bio or '' }}</textarea>
+        </div>
+
         <div style="display:flex;gap:10px;">
             <button type="submit" class="btn-main">保存する</button>
             <a href="/mypage" style="padding:10px 20px;color:#888;text-decoration:none;font-size:14px;line-height:1.8;">キャンセル</a>
