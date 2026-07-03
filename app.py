@@ -27,6 +27,7 @@ def allowed_file(filename):
 def login_required():
     return 'user_id' not in session
 
+<<<<<<< HEAD
 def get_ai_client():
     api_key = os.getenv('GOOGLE_API_KEY')
     if not api_key:
@@ -36,22 +37,24 @@ def get_ai_client():
     genai.configure(api_key=api_key)
     # モデルを返すようにする（これが実質的なクライアントになります）
     return genai.GenerativeModel('models/gemini-3.5-flash')
+=======
+def get_gemini_model():
+    api_key = os.getenv('GOOGLE_API_KEY')
+    if not api_key:
+        return None
+    genai.configure(api_key=api_key)
+    return genai.GenerativeModel('gemini-2.0-flash')
+>>>>>>> a163996610789fa625942aff3665d07069089d1d
 
 def ai_auto_comment(title, content):
     """投稿時にAIが自動でコメントを生成"""
-    client = get_ai_client()
-    if not client:
+    model = get_gemini_model()
+    if not model:
         return None
     try:
-        message = client.messages.create(
-            model='claude-sonnet-4-6',
-            max_tokens=300,
-            messages=[{
-                'role': 'user',
-                'content': f'以下の日記を読んで、温かく共感的な一言コメントを100文字以内で返してください。絵文字を1〜2個使ってOKです。コメントだけ返してください。\n\nタイトル: {title}\n内容: {content}'
-            }]
-        )
-        return message.content[0].text
+        prompt = f'以下の日記を読んで、温かく共感的な一言コメントを100文字以内で返してください。絵文字を1〜2個使ってOKです。コメントだけ返してください。\n\nタイトル: {title}\n内容: {content}'
+        response = model.generate_content(prompt)
+        return response.text
     except Exception:
         return None
 
@@ -240,8 +243,8 @@ def add_comment(post_id):
 def ai_suggest():
     if login_required():
         return jsonify({'error': 'ログインが必要です'}), 401
-    client = get_ai_client()
-    if not client:
+    model = get_gemini_model()
+    if not model:
         return jsonify({'error': 'APIキーが設定されていません'}), 500
     data = request.get_json()
     title = data.get('title', '')
@@ -252,12 +255,8 @@ def ai_suggest():
     else:
         prompt = f'以下の日記をより読みやすく感情豊かに改善した版を200文字以内で書いてください。改善した文章だけ返してください。\n\nタイトル: {title}\n内容: {content}'
     try:
-        message = client.messages.create(
-            model='claude-sonnet-4-6',
-            max_tokens=400,
-            messages=[{'role': 'user', 'content': prompt}]
-        )
-        return jsonify({'result': message.content[0].text})
+        response = model.generate_content(prompt)
+        return jsonify({'result': response.text})
     except Exception as e:
         return jsonify({'error': str(e)}), 500
 
@@ -349,16 +348,23 @@ def chat():
 def api_chat():
     if login_required():
         return jsonify({'error': 'ログインが必要です'}), 401
+<<<<<<< HEAD
     
     model = get_ai_client() # さっき直した関数（GenerativeModel が返ってくる）
     if not model:
         return jsonify({'error': 'AIキーが設定されていません'}), 500
         
+=======
+    model = get_gemini_model()
+    if not model:
+        return jsonify({'error': 'APIキーが設定されていません'}), 500
+>>>>>>> a163996610789fa625942aff3665d07069089d1d
     data = request.get_json()
     # フロントエンドから送られてくるメッセージ履歴を、Gemini用に変換します
     user_message = data.get('messages', [])[-1].get('content') # 直近のメッセージを取得
     
     try:
+<<<<<<< HEAD
         # Gemini用の生成処理
         response = model.generate_content(
             user_message,
@@ -371,10 +377,26 @@ def api_chat():
             reply = reply[:200] + "あなたは優しい日記アプリのAIアシスタントです。ユーザーの悩みや日常の話を温かく聞いて、共感的に返答してください。返答は200文字以内で簡潔に。"
             
         return jsonify({'result': reply})
+=======
+        system_instruction = 'あなたは優しい日記アプリのAIアシスタントです。ユーザーの悩みや日常の話を温かく聞いて、共感的に返答してください。返答は200文字以内で簡潔に。'
+        chat_model = genai.GenerativeModel('gemini-2.0-flash', system_instruction=system_instruction)
+        history = []
+        for m in messages[:-1]:
+            role = 'user' if m['role'] == 'user' else 'model'
+            history.append({'role': role, 'parts': [m['content']]})
+        chat_session = chat_model.start_chat(history=history)
+        last_message = messages[-1]['content']
+        response = chat_session.send_message(last_message)
+        return jsonify({'result': response.text})
+>>>>>>> a163996610789fa625942aff3665d07069089d1d
     except Exception as e:
         return jsonify({'error': str(e)}), 500
     
 if __name__ == '__main__':
+<<<<<<< HEAD
     app.run(debug=True)
     
 
+=======
+    app.run(debug=True)
+>>>>>>> a163996610789fa625942aff3665d07069089d1d
