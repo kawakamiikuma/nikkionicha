@@ -27,7 +27,7 @@ def allowed_file(filename):
 def login_required():
     return 'user_id' not in session
 
-<<<<<<< HEAD
+
 def get_ai_client():
     api_key = os.getenv('GOOGLE_API_KEY')
     if not api_key:
@@ -37,14 +37,14 @@ def get_ai_client():
     genai.configure(api_key=api_key)
     # モデルを返すようにする（これが実質的なクライアントになります）
     return genai.GenerativeModel('models/gemini-3.5-flash')
-=======
+
 def get_gemini_model():
     api_key = os.getenv('GOOGLE_API_KEY')
     if not api_key:
         return None
     genai.configure(api_key=api_key)
     return genai.GenerativeModel('gemini-2.0-flash')
->>>>>>> a163996610789fa625942aff3665d07069089d1d
+
 
 def ai_auto_comment(title, content):
     """投稿時にAIが自動でコメントを生成"""
@@ -348,23 +348,22 @@ def chat():
 def api_chat():
     if login_required():
         return jsonify({'error': 'ログインが必要です'}), 401
-<<<<<<< HEAD
+
     
     model = get_ai_client() # さっき直した関数（GenerativeModel が返ってくる）
     if not model:
         return jsonify({'error': 'AIキーが設定されていません'}), 500
         
-=======
+
     model = get_gemini_model()
     if not model:
         return jsonify({'error': 'APIキーが設定されていません'}), 500
->>>>>>> a163996610789fa625942aff3665d07069089d1d
+
     data = request.get_json()
     # フロントエンドから送られてくるメッセージ履歴を、Gemini用に変換します
     user_message = data.get('messages', [])[-1].get('content') # 直近のメッセージを取得
     
     try:
-<<<<<<< HEAD
         # Gemini用の生成処理
         response = model.generate_content(
             user_message,
@@ -377,7 +376,7 @@ def api_chat():
             reply = reply[:200] + "あなたは優しい日記アプリのAIアシスタントです。ユーザーの悩みや日常の話を温かく聞いて、共感的に返答してください。返答は200文字以内で簡潔に。"
             
         return jsonify({'result': reply})
-=======
+
         system_instruction = 'あなたは優しい日記アプリのAIアシスタントです。ユーザーの悩みや日常の話を温かく聞いて、共感的に返答してください。返答は200文字以内で簡潔に。'
         chat_model = genai.GenerativeModel('gemini-2.0-flash', system_instruction=system_instruction)
         history = []
@@ -388,15 +387,15 @@ def api_chat():
         last_message = messages[-1]['content']
         response = chat_session.send_message(last_message)
         return jsonify({'result': response.text})
->>>>>>> a163996610789fa625942aff3665d07069089d1d
+
     except Exception as e:
         return jsonify({'error': str(e)}), 500
     
 if __name__ == '__main__':
-<<<<<<< HEAD
+
     app.run(debug=True)
     
 
-=======
+
     app.run(debug=True)
->>>>>>> a163996610789fa625942aff3665d07069089d1d
+
