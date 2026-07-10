@@ -27,7 +27,7 @@
                 <a href="/user/{{ post.author.id }}" style="font-size:14px;font-weight:bold;color:#5a3e35;text-decoration:none;">{{ post.author.display_name or post.author.username }}</a>
                 <div class="meta" style="margin:0;">{{ post.created_at.strftime('%Y/%m/%d %H:%M') }}</div>
             </div>
-        </a>
+        </div>
         <h3>{{ post.title }}</h3>
         {% if post.image_path %}
             <img src="{{ url_for('static', filename='uploads/' + post.image_path) }}" alt="投稿画像">
