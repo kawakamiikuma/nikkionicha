@@ -18,16 +18,16 @@
             <a href="/user/{{ post.author.id }}" style="flex-shrink:0;">
             {% if post.author.avatar %}
                 <img src="{{ url_for('static', filename='uploads/' + post.author.avatar) }}"
-                     style="width:36px;height:36px;border-radius:50%;object-fit:cover;border:2px solid #f0e8e0;">
+                      style="width:36px; height:36px; border-radius:50%; object-fit:cover; border:2px solid #f0e8e0;">
             {% else %}
-                <div style="width:36px;height:36px;border-radius:50%;background:#f0e8e0;display:flex;align-items:center;justify-content:center;font-size:18px;">👤</div>
+                <div style="width:36px; height:36px; border-radius:50%; background:#f0e8e0; display:flex; align-items:center; justify-content:center; font-size:18px;">👤</div>
             {% endif %}
             </a>
             <div>
                 <a href="/user/{{ post.author.id }}" style="font-size:14px;font-weight:bold;color:#5a3e35;text-decoration:none;">{{ post.author.display_name or post.author.username }}</a>
                 <div class="meta" style="margin:0;">{{ post.created_at.strftime('%Y/%m/%d %H:%M') }}</div>
             </div>
-        </div>
+        </a>
         <h3>{{ post.title }}</h3>
         {% if post.image_path %}
             <img src="{{ url_for('static', filename='uploads/' + post.image_path) }}" alt="投稿画像">

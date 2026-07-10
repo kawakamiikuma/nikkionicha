@@ -275,7 +275,7 @@ def is_inappropriate(text):
             contents=f'以下のコメントに暴言・誹謗中傷・差別的表現・不適切な内容が含まれていますか？「不適切」か「適切」のどちらか1単語のみ答えてください。\n\n「{text}」'
         )
         return '不適切' in response.text
-    except Exception:
+    except Exception as e:
         # AIが使えない場合はキーワードフィルターのみで判定済みなのでFalse
         print("AIフィルターエラー:", e)
         return False
@@ -351,9 +351,9 @@ def api_chat():
         )
         return jsonify({'result': response.text})
     except Exception as e:
+        print(f"エラー発生: {e}")
         return jsonify({'error': str(e)}), 500
-    
-if __name__ == '__main__':
-    app.run(debug=True)
-    
 
+if __name__ == '__main__':
+    port = int(os.environ.get('PORT', 5000))
+    app.run(host='0.0.0.0', port=port, debug=True)

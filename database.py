@@ -8,10 +8,12 @@ class User(db.Model):
     username = db.Column(db.String(50), unique=True, nullable=False)
     password = db.Column(db.String(200), nullable=False)
     display_name = db.Column(db.String(50))   # 表示名（未設定ならusernameを使う）
+    db.Column(db.String(200))
     avatar = db.Column(db.String(200))         # アイコン画像ファイル名
     banner = db.Column(db.String(200))         # バナー画像ファイル名
     bio = db.Column(db.String(300))            # 自己紹介文
     posts = db.relationship('Post', backref='author', lazy=True)
+    bio = db.Column(db.String(200))
 
 class Post(db.Model):
     id = db.Column(db.Integer, primary_key=True)
