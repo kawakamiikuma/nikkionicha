@@ -1,5 +1,6 @@
 import os
-import google.generativeai as genai
+from google import genai
+from google.genai import types
 from flask import Flask, flash, render_template, request, redirect, url_for, session, jsonify
 from werkzeug.security import generate_password_hash, check_password_hash
 from werkzeug.utils import secure_filename
@@ -31,11 +32,7 @@ def get_ai_client():
     api_key = os.getenv('GOOGLE_API_KEY')
     if not api_key:
         return None
-    
-    # Gemini用に設定を初期化
-    genai.configure(api_key=api_key)
-    # モデルを返すようにする（これが実質的なクライアントになります）
-    return genai.GenerativeModel('models/gemini-3.5-flash')
+    return genai.Client(api_key=api_key)
 
 def ai_auto_comment(title, content):
     """投稿時にAIが自動でコメントを生成"""
@@ -43,15 +40,11 @@ def ai_auto_comment(title, content):
     if not client:
         return None
     try:
-        message = client.messages.create(
-            model='claude-sonnet-4-6',
-            max_tokens=300,
-            messages=[{
-                'role': 'user',
-                'content': f'以下の日記を読んで、温かく共感的な一言コメントを100文字以内で返してください。絵文字を1〜2個使ってOKです。コメントだけ返してください。\n\nタイトル: {title}\n内容: {content}'
-            }]
+        response = client.models.generate_content(
+            model='gemini-2.0-flash',
+            contents=f'以下の日記を読んで、温かく共感的な一言コメントを100文字以内で返してください。絵文字を1〜2個使ってOKです。コメントだけ返してください。\n\nタイトル: {title}\n内容: {content}'
         )
-        return message.content[0].text
+        return response.text
     except Exception:
         return None
 
@@ -121,17 +114,36 @@ def edit_profile():
     if request.method == 'POST':
         display_name = request.form.get('display_name', '').strip()
         user.display_name = display_name if display_name else None
+        bio = request.form.get('bio', '').strip()
+        user.bio = bio if bio else None
+        # アイコン
         file = request.files.get('avatar')
         if file and file.filename and allowed_file(file.filename):
             filename = 'avatar_' + str(user.id) + '_' + secure_filename(file.filename)
             os.makedirs(app.config['UPLOAD_FOLDER'], exist_ok=True)
             file.save(os.path.join(app.config['UPLOAD_FOLDER'], filename))
             user.avatar = filename
+        # バナー
+        banner = request.files.get('banner')
+        if banner and banner.filename and allowed_file(banner.filename):
+            filename = 'banner_' + str(user.id) + '_' + secure_filename(banner.filename)
+            os.makedirs(app.config['UPLOAD_FOLDER'], exist_ok=True)
+            banner.save(os.path.join(app.config['UPLOAD_FOLDER'], filename))
+            user.banner = filename
         db.session.commit()
         session['username'] = user.username
         flash('プロフィールを更新しました！', 'success')
         return redirect(url_for('mypage'))
     return render_template('edit_profile.html', user=user)
+
+# ── ユーザープロフィールページ ─────────────────────────────
+@app.route('/user/<int:user_id>')
+def user_profile(user_id):
+    if login_required():
+        return redirect(url_for('login'))
+    profile_user = User.query.get_or_404(user_id)
+    posts = Post.query.filter_by(user_id=user_id).order_by(Post.id.desc()).all()
+    return render_template('user_profile.html', profile_user=profile_user, posts=posts)
 
 # ── 新規投稿（AI自動コメント付き） ────────────────────────
 @app.route('/new_post', methods=['GET', 'POST'])
@@ -195,33 +207,21 @@ def delete_post(post_id):
     flash('日記を削除しました。', 'success')
     return redirect(url_for('mypage'))
 
-# ── いいね ─────────────────────────────────────────────────
+# ── いいね（AJAX対応） ─────────────────────────────────────
 @app.route('/like/<int:post_id>', methods=['POST'])
 def like_post(post_id):
     if login_required():
-        return redirect(url_for('login'))
+        return jsonify({'error': 'ログインが必要です'}), 401
     existing = Like.query.filter_by(post_id=post_id, user_id=session['user_id']).first()
     if existing:
         db.session.delete(existing)
+        liked = False
     else:
         db.session.add(Like(post_id=post_id, user_id=session['user_id']))
+        liked = True
     db.session.commit()
-    return redirect(request.form.get('next', url_for('index')))
-
-# ── コメント機能 ──────────────────────────────────────────
-@app.route('/post/<int:post_id>/comment', methods=['POST'])
-def add_comment(post_id):
-    if login_required():
-        return redirect(url_for('login'))
-    
-    text = request.form.get('text', '').strip()
-    if text:
-        new_comment = Comment(text=text, post_id=post_id, user_id=session['user_id'])
-        db.session.add(new_comment)
-        db.session.commit()
-        flash('コメントを投稿しました！', 'success')
-    
-    return redirect(url_for('index'))
+    count = Like.query.filter_by(post_id=post_id).count()
+    return jsonify({'liked': liked, 'count': count})
 
 # ── AI: 続き・改善案の提案（API） ─────────────────────────
 @app.route('/api/ai_suggest', methods=['POST'])
@@ -240,12 +240,11 @@ def ai_suggest():
     else:
         prompt = f'以下の日記をより読みやすく感情豊かに改善した版を200文字以内で書いてください。改善した文章だけ返してください。\n\nタイトル: {title}\n内容: {content}'
     try:
-        message = client.messages.create(
-            model='claude-sonnet-4-6',
-            max_tokens=400,
-            messages=[{'role': 'user', 'content': prompt}]
+        response = client.models.generate_content(
+            model='gemini-2.0-flash',
+            contents=prompt
         )
-        return jsonify({'result': message.content[0].text})
+        return jsonify({'result': response.text})
     except Exception as e:
         return jsonify({'error': str(e)}), 500
 
@@ -271,17 +270,14 @@ def is_inappropriate(text):
     if not client:
         return False
     try:
-        message = client.messages.create(
-            model='claude-sonnet-4-6',
-            max_tokens=10,
-            messages=[{
-                'role': 'user',
-                'content': f'以下のコメントに暴言・誹謗中傷・差別的表現・不適切な内容が含まれていますか？「不適切」か「適切」のどちらか1単語のみ答えてください。\n\n「{text}」'
-            }]
+        response = client.models.generate_content(
+            model='gemini-2.0-flash',
+            contents=f'以下のコメントに暴言・誹謗中傷・差別的表現・不適切な内容が含まれていますか？「不適切」か「適切」のどちらか1単語のみ答えてください。\n\n「{text}」'
         )
-        return '不適切' in message.content[0].text
+        return '不適切' in response.text
     except Exception:
         # AIが使えない場合はキーワードフィルターのみで判定済みなのでFalse
+        print("AIフィルターエラー:", e)
         return False
 
 @app.route('/api/comment/<int:post_id>', methods=['POST'])
@@ -337,28 +333,23 @@ def chat():
 def api_chat():
     if login_required():
         return jsonify({'error': 'ログインが必要です'}), 401
-    
-    model = get_ai_client() # さっき直した関数（GenerativeModel が返ってくる）
-    if not model:
+    client = get_ai_client()
+    if not client:
         return jsonify({'error': 'AIキーが設定されていません'}), 500
-        
     data = request.get_json()
-    # フロントエンドから送られてくるメッセージ履歴を、Gemini用に変換します
-    user_message = data.get('messages', [])[-1].get('content') # 直近のメッセージを取得
-    
+    messages = data.get('messages', [])
+    user_message = messages[-1].get('content') if messages else ''
+    system_prompt = 'あなたは優しい日記アプリのAIアシスタントです。ユーザーの悩みや日常の話を温かく聞いて、共感的に返答してください。返答は200文字以内で簡潔に。'
     try:
-        # Gemini用の生成処理
-        response = model.generate_content(
-            user_message,
-            # システムプロンプトをGeminiに渡す方法
-            generation_config={"candidate_count": 1}
+        response = client.models.generate_content(
+            model='gemini-2.0-flash',
+            contents=user_message,
+            config=types.GenerateContentConfig(
+                system_instruction=system_prompt,
+                max_output_tokens=300
+            )
         )
-        # 簡潔に200文字以内にするための工夫
-        reply = response.text
-        if len(reply) > 200:
-            reply = reply[:200] + "あなたは優しい日記アプリのAIアシスタントです。ユーザーの悩みや日常の話を温かく聞いて、共感的に返答してください。返答は200文字以内で簡潔に。"
-            
-        return jsonify({'result': reply})
+        return jsonify({'result': response.text})
     except Exception as e:
         return jsonify({'error': str(e)}), 500
     
