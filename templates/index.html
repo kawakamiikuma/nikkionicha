@@ -15,14 +15,16 @@
     {% for post in posts %}
     <div class="card">
         <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;">
+            <a href="/user/{{ post.author.id }}" style="flex-shrink:0;">
             {% if post.author.avatar %}
                 <img src="{{ url_for('static', filename='uploads/' + post.author.avatar) }}"
                      style="width:36px;height:36px;border-radius:50%;object-fit:cover;border:2px solid #f0e8e0;">
             {% else %}
                 <div style="width:36px;height:36px;border-radius:50%;background:#f0e8e0;display:flex;align-items:center;justify-content:center;font-size:18px;">👤</div>
             {% endif %}
+            </a>
             <div>
-                <div style="font-size:14px;font-weight:bold;color:#5a3e35;">{{ post.author.display_name or post.author.username }}</div>
+                <a href="/user/{{ post.author.id }}" style="font-size:14px;font-weight:bold;color:#5a3e35;text-decoration:none;">{{ post.author.display_name or post.author.username }}</a>
                 <div class="meta" style="margin:0;">{{ post.created_at.strftime('%Y/%m/%d %H:%M') }}</div>
             </div>
         </div>
@@ -38,14 +40,13 @@
         </div>
         {% endif %}
         <div class="card-actions">
-            <form action="/like/{{ post.id }}" method="POST" style="display:inline">
-                <input type="hidden" name="next" value="{{ request.url }}">
-                <button type="submit" class="btn-like {{ 'liked' if post.id in liked_ids else '' }}">
-                    ❤️ {{ post.likes|length }}
-                </button>
-            </form>
+            <button id="like-btn-{{ post.id }}"
+                onclick="toggleLike({{ post.id }}, this)"
+                class="btn-like {{ 'liked' if post.id in liked_ids else '' }}">
+                ❤️ <span id="like-count-{{ post.id }}">{{ post.likes|length }}</span>
+            </button>
             <button class="btn-sm" onclick="toggleComments({{ post.id }})">
-                💬 コメント {{ post.comments|length }}
+                💬 コメント <span id="comment-count-{{ post.id }}">{{ post.comments|length }}</span>
             </button>
         </div>
 
@@ -53,49 +54,77 @@
         <div id="comments-{{ post.id }}" style="display:none;margin-top:12px;border-top:1px solid #f0e8e0;padding-top:12px;">
             <div id="comment-list-{{ post.id }}">
             {% if post.comments %}
-                {% for comment in post.comments %}
-                <div id="comment-row-{{ comment.id }}" style="display:flex;gap:8px;align-items:flex-start;margin-bottom:8px;">
+                {% set top_comments = post.comments | selectattr('reply_to_id', 'equalto', none) | list %}
+                {% set reply_comments = post.comments | rejectattr('reply_to_id', 'equalto', none) | list %}
+                {% for comment in top_comments %}
+                <!-- トップレベルコメント -->
+                <div id="comment-row-{{ comment.id }}" style="display:flex;gap:10px;align-items:flex-start;margin-bottom:10px;border-radius:8px;padding:5px 6px;{% if comment.reply_to and comment.reply_to.user_id == session.user_id %}background:#fdf0e8;border-left:3px solid #c49a8a;{% endif %}">
+                    <a href="/user/{{ comment.user.id }}" style="flex-shrink:0;">
                     {% if comment.user.avatar %}
                         <img src="{{ url_for('static', filename='uploads/' + comment.user.avatar) }}"
-                             style="width:24px;height:24px;border-radius:50%;object-fit:cover;flex-shrink:0;margin-top:1px;">
+                             style="width:32px;height:32px;border-radius:50%;object-fit:cover;">
                     {% else %}
-                        <div style="width:24px;height:24px;border-radius:50%;background:#f0e8e0;display:flex;align-items:center;justify-content:center;font-size:12px;flex-shrink:0;margin-top:1px;">👤</div>
+                        <div style="width:32px;height:32px;border-radius:50%;background:#f0e8e0;display:flex;align-items:center;justify-content:center;font-size:14px;">👤</div>
                     {% endif %}
+                    </a>
                     <div style="flex:1;">
-                        <span style="font-size:12px;font-weight:bold;color:#8b6f5e;">{{ comment.user.display_name or comment.user.username }}</span>
-                        <span style="font-size:13px;color:#555;line-height:1.5;margin-left:6px;">{{ comment.text }}</span>
+                        <a href="/user/{{ comment.user.id }}" style="font-size:12px;font-weight:bold;color:#8b6f5e;text-decoration:none;">{{ comment.user.display_name or comment.user.username }}</a>
+                        <p style="font-size:13px;color:#555;line-height:1.6;margin:2px 0 4px;">{{ comment.text }}</p>
+                        <button onclick="setReply({{ post.id }}, {{ comment.id }}, '{{ comment.user.display_name or comment.user.username }}')"
+                            style="background:none;border:none;cursor:pointer;font-size:12px;color:#aaa;padding:0;font-family:inherit;">返信</button>
+                        {% if post.user_id == session.user_id %}
+                        <button onclick="deleteComment({{ comment.id }}, {{ post.id }})"
+                            style="background:none;border:none;cursor:pointer;font-size:12px;color:#ddd;padding:0 6px;font-family:inherit;">✕</button>
+                        {% endif %}
+                        <!-- この親コメントへの返信 -->
+                        {% set replies = reply_comments | selectattr('reply_to_id', 'eq', comment.id) | list %}
+                        {% if replies %}
+                        <div style="margin-top:8px;padding-left:4px;border-left:2px solid #f0e8e0;">
+                            {% for reply in replies %}
+                            <div id="comment-row-{{ reply.id }}" style="display:flex;gap:8px;align-items:flex-start;margin-bottom:8px;border-radius:6px;padding:4px 6px;{% if reply.reply_to and reply.reply_to.user_id == session.user_id %}background:#fdf0e8;{% endif %}">
+                                <a href="/user/{{ reply.user.id }}" style="flex-shrink:0;">
+                                {% if reply.user.avatar %}
+                                    <img src="{{ url_for('static', filename='uploads/' + reply.user.avatar) }}"
+                                         style="width:24px;height:24px;border-radius:50%;object-fit:cover;">
+                                {% else %}
+                                    <div style="width:24px;height:24px;border-radius:50%;background:#f0e8e0;display:flex;align-items:center;justify-content:center;font-size:11px;">👤</div>
+                                {% endif %}
+                                </a>
+                                <div style="flex:1;">
+                                    <a href="/user/{{ reply.user.id }}" style="font-size:12px;font-weight:bold;color:#8b6f5e;text-decoration:none;">{{ reply.user.display_name or reply.user.username }}</a>
+                                    <span style="font-size:12px;color:#c49a8a;margin-left:4px;">@{{ reply.reply_to.user.display_name or reply.reply_to.user.username }}</span>
+                                    <p style="font-size:13px;color:#555;line-height:1.6;margin:2px 0 4px;">{{ reply.text }}</p>
+                                    <button onclick="setReply({{ post.id }}, {{ comment.id }}, '{{ reply.user.display_name or reply.user.username }}')"
+                                        style="background:none;border:none;cursor:pointer;font-size:12px;color:#aaa;padding:0;font-family:inherit;">返信</button>
+                                    {% if post.user_id == session.user_id %}
+                                    <button onclick="deleteComment({{ reply.id }}, {{ post.id }})"
+                                        style="background:none;border:none;cursor:pointer;font-size:12px;color:#ddd;padding:0 6px;font-family:inherit;">✕</button>
+                                    {% endif %}
+                                </div>
+                            </div>
+                            {% endfor %}
+                        </div>
+                        {% endif %}
                     </div>
-                    {% if post.user_id == session.user_id %}
-                    <button onclick="deleteComment({{ comment.id }}, {{ post.id }})"
-                        style="background:none;border:none;cursor:pointer;font-size:12px;color:#ccc;padding:0 2px;line-height:1;"
-                        title="削除">✕</button>
-                    {% endif %}
                 </div>
                 {% endfor %}
             {% else %}
                 <p id="no-comment-{{ post.id }}" style="font-size:13px;color:#bbb;margin-bottom:8px;">まだコメントがありません</p>
             {% endif %}
             </div>
+            <!-- 返信中バナー -->
+            <div id="reply-banner-{{ post.id }}" style="display:none;background:#fdf6f0;border-radius:8px;padding:5px 10px;font-size:12px;color:#8b6f5e;margin-top:6px;display:none;align-items:center;justify-content:space-between;">
+                <span id="reply-label-{{ post.id }}"></span>
+                <button onclick="cancelReply({{ post.id }})" style="background:none;border:none;cursor:pointer;font-size:11px;color:#bbb;font-family:inherit;">✕ キャンセル</button>
+            </div>
             <form onsubmit="submitComment(event, {{ post.id }})" style="display:flex;gap:8px;margin-top:8px;">
+                <input type="hidden" id="reply-to-id-{{ post.id }}" value="">
                 <input type="text" id="comment-input-{{ post.id }}" placeholder="コメントを入力..." maxlength="200"
                     style="flex:1;padding:7px 12px;border:1px solid #ddd;border-radius:20px;font-size:13px;outline:none;font-family:inherit;">
                 <button type="submit" class="btn-main" style="padding:7px 16px;font-size:13px;white-space:nowrap;">送信</button>
             </form>
             <p id="comment-error-{{ post.id }}" style="color:#c62828;font-size:12px;margin-top:4px;display:none;"></p>
         </div>
-        <div class="comments-section" style="margin-top: 15px; border-top: 1px solid #eee; padding-top: 10px;">
-        {% for comment in post.comments %}
-            <div style="font-size: 13px; margin-bottom: 5px;">
-                <strong>{{ comment.user.username }}</strong>: {{ comment.text }}
-            </div>
-        {% endfor %}
-
-        <form action="/post/{{ post.id }}/comment" method="POST" style="margin-top: 10px;">
-            <input type="text" name="text" placeholder="コメントを書く..." required
-               style="width: 70%; padding: 5px; border-radius: 15px; border: 1px solid #ddd;">
-            <button type="submit" class="btn-sm">送信</button>
-        </form>
-    </div>
     </div>
     {% endfor %}
 {% else %}
@@ -107,17 +136,49 @@ function toggleComments(postId) {
     const el = document.getElementById('comments-' + postId);
     el.style.display = el.style.display === 'none' ? 'block' : 'none';
 }
+
+// いいねAJAX
+async function toggleLike(postId, btn) {
+    const res = await fetch('/like/' + postId, {method: 'POST', headers: {'Content-Type': 'application/json'}});
+    const data = await res.json();
+    if (data.error) return;
+    btn.classList.toggle('liked', data.liked);
+    document.getElementById('like-count-' + postId).textContent = data.count;
+}
+
+// 返信ボタンを押したとき
+function setReply(postId, commentId, username) {
+    document.getElementById('reply-to-id-' + postId).value = commentId;
+    const label = document.getElementById('reply-label-' + postId);
+    label.textContent = '@' + username + ' に返信中';
+    const banner = document.getElementById('reply-banner-' + postId);
+    banner.style.display = 'flex';
+    const input = document.getElementById('comment-input-' + postId);
+    input.placeholder = '@' + username + ' への返信...';
+    input.focus();
+}
+
+// 返信キャンセル
+function cancelReply(postId) {
+    document.getElementById('reply-to-id-' + postId).value = '';
+    document.getElementById('reply-banner-' + postId).style.display = 'none';
+    document.getElementById('comment-input-' + postId).placeholder = 'コメントを入力...';
+}
+
 async function submitComment(e, postId) {
     e.preventDefault();
     const input = document.getElementById('comment-input-' + postId);
     const errorEl = document.getElementById('comment-error-' + postId);
+    const replyToId = document.getElementById('reply-to-id-' + postId).value;
     const text = input.value.trim();
     if (!text) return;
     errorEl.style.display = 'none';
+    const body = { text };
+    if (replyToId) body.reply_to_id = parseInt(replyToId);
     const res = await fetch('/api/comment/' + postId, {
         method: 'POST',
         headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({text})
+        body: JSON.stringify(body)
     });
     const data = await res.json();
     if (data.error) {
@@ -132,19 +193,26 @@ async function submitComment(e, postId) {
     const list = document.getElementById('comment-list-' + postId);
     const div = document.createElement('div');
     div.id = 'comment-row-' + data.comment_id;
-    div.style.cssText = 'display:flex;gap:8px;align-items:flex-start;margin-bottom:8px;';
+    const isMentioned = false; // 自分への返信かどうか（既存表示はサーバー側で判定済み）
+    div.style.cssText = 'display:flex;gap:8px;align-items:flex-start;margin-bottom:8px;border-radius:8px;padding:5px 6px;';
     const deleteBtn = data.is_post_owner
         ? `<button onclick="deleteComment(${data.comment_id}, ${postId})" style="background:none;border:none;cursor:pointer;font-size:12px;color:#ccc;padding:0 2px;line-height:1;" title="削除">✕</button>`
         : '';
     const avatarHtml = data.avatar_url
-        ? `<img src="${data.avatar_url}" style="width:24px;height:24px;border-radius:50%;object-fit:cover;flex-shrink:0;margin-top:1px;">`
-        : `<div style="width:24px;height:24px;border-radius:50%;background:#f0e8e0;display:flex;align-items:center;justify-content:center;font-size:12px;flex-shrink:0;margin-top:1px;">👤</div>`;
-    div.innerHTML = `${avatarHtml}<div style="flex:1;"><span style="font-size:12px;font-weight:bold;color:#8b6f5e;">${data.display_name}</span><span style="font-size:13px;color:#555;line-height:1.5;margin-left:6px;">${data.text}</span></div>${deleteBtn}`;
-    list.querySelector('form') ? list.insertBefore(div, list.querySelector('form')) : list.appendChild(div);
+        ? `<img src="${data.avatar_url}" style="width:24px;height:24px;border-radius:50%;object-fit:cover;flex-shrink:0;margin-top:2px;">`
+        : `<div style="width:24px;height:24px;border-radius:50%;background:#f0e8e0;display:flex;align-items:center;justify-content:center;font-size:12px;flex-shrink:0;margin-top:2px;">👤</div>`;
+    const mentionHtml = data.reply_to_name
+        ? `<span style="font-size:11px;color:#c49a8a;margin-left:5px;">@${data.reply_to_name}</span>`
+        : '';
+    const replyBtn = `<button onclick="setReply(${postId}, ${data.comment_id}, '${data.display_name}')" style="background:none;border:none;cursor:pointer;font-size:11px;color:#bbb;padding:0;font-family:inherit;">返信</button>`;
+    div.innerHTML = `${avatarHtml}<div style="flex:1;"><span style="font-size:12px;font-weight:bold;color:#8b6f5e;">${data.display_name}</span>${mentionHtml}<span style="font-size:13px;color:#555;line-height:1.5;margin-left:6px;">${data.text}</span><div style="margin-top:3px;">${replyBtn}</div></div>${deleteBtn}`;
+    const form = list.querySelector('form');
+    if (form) list.insertBefore(div, form); else list.appendChild(div);
     input.value = '';
-    // コメント数を更新
+    cancelReply(postId);
     updateCommentCount(postId, data.count);
 }
+
 async function deleteComment(commentId, postId) {
     if (!confirm('このコメントを削除しますか？')) return;
     const res = await fetch('/api/comment/delete/' + commentId, {method: 'POST'});
@@ -153,7 +221,6 @@ async function deleteComment(commentId, postId) {
         const row = document.getElementById('comment-row-' + commentId);
         if (row) row.remove();
         updateCommentCount(postId, data.count);
-        // コメントが0件になったら「まだコメントがありません」を表示
         const list = document.getElementById('comment-list-' + postId);
         if (data.count === 0) {
             const p = document.createElement('p');
@@ -164,10 +231,10 @@ async function deleteComment(commentId, postId) {
         }
     }
 }
+
 function updateCommentCount(postId, count) {
-    const commentsDiv = document.getElementById('comments-' + postId);
-    const btn = commentsDiv.previousElementSibling.querySelector('button[onclick*="toggleComments"]');
-    if (btn) btn.textContent = '💬 コメント ' + count;
+    const el = document.getElementById('comment-count-' + postId);
+    if (el) el.textContent = count;
 }
 </script>
 {% endblock %}

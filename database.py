@@ -9,6 +9,8 @@ class User(db.Model):
     password = db.Column(db.String(200), nullable=False)
     display_name = db.Column(db.String(50))   # 表示名（未設定ならusernameを使う）
     avatar = db.Column(db.String(200))         # アイコン画像ファイル名
+    banner = db.Column(db.String(200))         # バナー画像ファイル名
+    bio = db.Column(db.String(300))            # 自己紹介文
     posts = db.relationship('Post', backref='author', lazy=True)
 
 class Post(db.Model):
@@ -25,10 +27,11 @@ class Post(db.Model):
 class Comment(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     text = db.Column(db.String(200), nullable=False)
-    created_at = db.Column(db.DateTime, default=datetime.utcnow)
     post_id = db.Column(db.Integer, db.ForeignKey('post.id'), nullable=False)
     user_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False)
+    reply_to_id = db.Column(db.Integer, db.ForeignKey('comment.id'), nullable=True)  # 返信先コメントID
     user = db.relationship('User', backref='comments')
+    reply_to = db.relationship('Comment', remote_side='Comment.id', backref='replies', foreign_keys='Comment.reply_to_id')
 
 class Like(db.Model):
     id = db.Column(db.Integer, primary_key=True)

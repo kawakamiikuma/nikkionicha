@@ -7,18 +7,33 @@
 </div>
 
 <!-- プロフィールカード -->
-<div class="card" style="display:flex;align-items:center;gap:16px;margin-bottom:1.5rem;">
-    {% if current_user.avatar %}
-        <img src="{{ url_for('static', filename='uploads/' + current_user.avatar) }}"
-             style="width:64px;height:64px;border-radius:50%;object-fit:cover;border:3px solid #f0e8e0;flex-shrink:0;">
+<div class="card" style="padding:0;overflow:hidden;margin-bottom:1.5rem;">
+    <!-- バナー -->
+    {% if current_user.banner %}
+        <img src="{{ url_for('static', filename='uploads/' + current_user.banner) }}"
+             style="width:100%;height:120px;object-fit:cover;display:block;">
     {% else %}
-        <div style="width:64px;height:64px;border-radius:50%;background:#f0e8e0;display:flex;align-items:center;justify-content:center;font-size:32px;flex-shrink:0;">👤</div>
+        <div style="width:100%;height:120px;background:linear-gradient(135deg,#f0e8e0,#e8d8cc);"></div>
     {% endif %}
-    <div style="flex:1;">
-        <div style="font-size:18px;font-weight:bold;color:#5a3e35;">{{ current_user.display_name or current_user.username }}</div>
-        <div style="font-size:12px;color:#aaa;margin-top:2px;">@{{ current_user.username }}</div>
+    <!-- アイコン・名前エリア -->
+    <div style="padding:0 1.25rem 1.25rem;position:relative;">
+        <div style="display:flex;align-items:flex-end;justify-content:space-between;margin-top:-32px;">
+            {% if current_user.avatar %}
+                <img src="{{ url_for('static', filename='uploads/' + current_user.avatar) }}"
+                     style="width:64px;height:64px;border-radius:50%;object-fit:cover;border:3px solid #fff;flex-shrink:0;">
+            {% else %}
+                <div style="width:64px;height:64px;border-radius:50%;background:#f0e8e0;display:flex;align-items:center;justify-content:center;font-size:32px;border:3px solid #fff;flex-shrink:0;">👤</div>
+            {% endif %}
+            <a href="/profile/edit" class="btn-sm edit" style="white-space:nowrap;margin-bottom:4px;">✏️ 編集</a>
+        </div>
+        <div style="margin-top:8px;">
+            <div style="font-size:18px;font-weight:bold;color:#5a3e35;">{{ current_user.display_name or current_user.username }}</div>
+            <div style="font-size:12px;color:#aaa;margin-top:2px;">@{{ current_user.username }}</div>
+            {% if current_user.bio %}
+            <p style="font-size:14px;color:#666;margin-top:8px;line-height:1.6;">{{ current_user.bio }}</p>
+            {% endif %}
+        </div>
     </div>
-    <a href="/profile/edit" class="btn-sm edit" style="white-space:nowrap;">✏️ 編集</a>
 </div>
 {% if posts %}
     {% for post in posts %}
